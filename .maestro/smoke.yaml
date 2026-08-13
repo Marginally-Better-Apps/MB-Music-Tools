@@ -1,12 +1,44 @@
 appId: com.marginallybetterapps.musictools
-name: Starter navigation demo
+name: Starter interaction demo
 ---
 - launchApp:
     clearState: true
 - extendedWaitUntil:
     visible: "Welcome to.*Expo"
     timeout: 15000
+- startRecording: e2e-demo-raw
 - tapOn: "Explore"
 - assertVisible: "This starter app includes example.*code to help you get started."
+- scrollUntilVisible:
+    element: ".*File-based routing"
+    direction: DOWN
+    timeout: 10000
+    centerElement: true
+- tapOn: ".*File-based routing"
+- scrollUntilVisible:
+    element: "This app has two screens:.*"
+    direction: DOWN
+    timeout: 10000
+- scrollUntilVisible:
+    element: ".*Android, iOS, and web support"
+    direction: DOWN
+    timeout: 10000
+    centerElement: true
+- tapOn: ".*Android, iOS, and web support"
+- scrollUntilVisible:
+    element: "You can open this project on Android, iOS, and the web.*"
+    direction: DOWN
+    timeout: 10000
+- scrollUntilVisible:
+    element: ".*Images"
+    direction: DOWN
+    timeout: 10000
+    centerElement: true
+- tapOn: ".*Images"
+- scrollUntilVisible:
+    element: "For static images, you can use the.*"
+    direction: DOWN
+    timeout: 10000
+- stopRecording
 - tapOn: "Home"
 - assertVisible: "Welcome to.*Expo"

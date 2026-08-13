@@ -1,19 +1,19 @@
 # Marginally Better Music Tools
 
-Free, open-source music tools for iPhone, built for the band student who deserves a great tuner, metronome, and practice companion without a subscription.
+Free, open-source music tools for iPhone and iPad, built for the band student and the director who deserve a great tuner, metronome, and practice companion without a subscription.
 
 This first pull request intentionally keeps Expo's SDK 57 starter screen. It gives us a known baseline while we establish the engineering and story-acceptance workflow around the app.
 
 ## Product direction
 
-- iOS first, with Android and web kept healthy where practical
+- iPhone and iPad. Compact width (phone and Split View) is one instrument; regular-width iPad uses native sidebar-adaptable chrome and, later, two tools at once. Android and web only have to keep validation green.
 - Native Apple interaction patterns and Liquid Glass through Expo Router native tabs
 - High-quality tuner, metronome, and future practice utilities
 - Completely free and open source
 
 ## Local development
 
-Requirements: Node.js 24+, npm, Xcode 26.4+, CocoaPods, FFmpeg, and an iOS 26 simulator.
+Requirements: Node.js 24+, npm, Xcode 26.4+, CocoaPods, FFmpeg, and iOS 26 iPhone and iPad simulators.
 
 ```sh
 npm ci
@@ -57,7 +57,13 @@ Every push to `main` also creates a GitHub Release named for the commit and atta
 
 ## Story acceptance
 
-Each feature should arrive with a Maestro flow that proves its acceptance criteria through visible behavior. The automated PR preview records that exact flow, so reviewers see the same path the test validated. The repository-local `demo-ios-story` skill documents the repeatable issue-to-PR workflow for coding agents.
+Each feature should arrive with a Maestro flow that proves its acceptance criteria through visible behavior on the size class the story names (iPhone, iPad, or both). The automated PR preview records that exact flow, so reviewers see the same path the test validated.
+
+Coding agents split the work:
+
+- the `pr-workflow` skill implements the GitHub issue, opens the PR, and babysits CI;
+- the repository-local `demo-ios-story` skill records this app's Maestro demo;
+- the harness-neutral [`record-ios-demo`](skills/record-ios-demo/SKILL.md) skill explains how to bound, validate, publish, and clean up the recording.
 
 ## License
 

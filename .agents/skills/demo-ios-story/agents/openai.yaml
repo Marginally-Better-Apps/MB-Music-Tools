@@ -1,4 +1,4 @@
 interface:
-  display_name: "iOS Story Demo"
-  short_description: "Record and publish iOS story acceptance"
-  default_prompt: "Use $demo-ios-story to implement an issue and publish its recorded iOS acceptance demo on the pull request."
+  display_name: "Record iOS Story Demo"
+  short_description: "Record this repo's Maestro acceptance demo"
+  default_prompt: "Use $demo-ios-story to record the iOS acceptance demo for the current story. Follow $pr-workflow for implementation and the pull request."
