@@ -1,35 +1,32 @@
 appId: com.marginallybetterapps.musictools
 ---
-- launchApp
+- launchApp:
+    clearState: true
+    permissions:
+      microphone: allow
 - tapOn: Metronome
-- swipe:
-    from:
-      text: 'Tempo, .* BPM'
-    direction: RIGHT
-    duration: 700
-- copyTextFrom: 'Tempo, .* BPM'
-- evalScript: ${output.tempo = maestro.copiedText}
-- tapOn: '3/4 time'
-- tapOn: 'Triplet click rhythm.*'
-- assertVisible:
-    text: 'Triplet click rhythm'
-    selected: true
+- tapOn:
+    text: Faster
+    repeat: 3
+- assertVisible: "Tempo, 123 BPM"
+- tapOn: '7/8 time'
+- tapOn: 'Triplets click rhythm'
+- tapOn: 'Beat 2'
 - tapOn: Settings
 - tapOn: Dark appearance
 - tapOn: Close settings
 - stopApp
 - launchApp
-- tapOn: Metronome
-- assertVisible: ${output.tempo}
+- assertVisible: "Tempo, 123 BPM"
 - assertVisible:
-    text: '3/4 time'
+    text: '7/8 time'
     selected: true
 - assertVisible:
-    text: 'Triplet click rhythm'
+    text: 'Triplets click rhythm'
     selected: true
-- assertVisible: Start metronome
 - tapOn: Settings
 - assertVisible:
     text: Dark appearance
     selected: true
+- tapOn: System appearance
 - tapOn: Close settings

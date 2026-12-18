@@ -1,22 +1,13 @@
 appId: com.marginallybetterapps.musictools
 ---
 - launchApp
-- repeat:
-    times: 3
-    while:
-      notVisible: "Start metronome"
-    commands:
-      - tapOn:
-          text: "Metronome"
-          retryTapIfNoChange: true
-- assertVisible: "Tempo, 120 BPM"
-- assertVisible: "Whole click rhythm"
-- tapOn: "Whole click rhythm"
-- tapOn: "Half click rhythm"
-- tapOn: "Quarter click rhythm"
-- tapOn: "Eighth click rhythm"
-- tapOn: "16th click rhythm"
-- tapOn: "Triplet click rhythm"
-- assertVisible: "Triplet click rhythm"
+- tapOn: Metronome
+- assertVisible: "Tempo, .* BPM"
+- tapOn: "Two per beat click rhythm"
+- tapOn: "Four per beat click rhythm"
+- tapOn: "Triplets click rhythm"
+- assertVisible:
+    text: "Triplets click rhythm"
+    selected: true
 - assertVisible: "Start metronome"
 - takeScreenshot: ${REVIEW_SCREENSHOT}

@@ -12,6 +12,8 @@ Pod::Spec.new do |s|
   s.static_framework = true
 
   s.dependency 'ExpoModulesCore'
+  # Now Playing and lock-screen remote commands. Swift also autolinks it from `import MediaPlayer`.
+  s.frameworks = 'MediaPlayer'
 
   s.source_files = '**/*.swift'
   s.resource_bundles = { 'NativeMetronome_privacy' => ['PrivacyInfo.xcprivacy'] }

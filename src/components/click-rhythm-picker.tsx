@@ -1,103 +1,45 @@
-import {
-  Image as ReactNativeImage,
-  ImageSourcePropType,
-  StyleSheet,
-  View,
-} from 'react-native';
-import { Host, Image, Picker } from '@expo/ui/swift-ui';
-import {
-  accessibilityLabel,
-  aspectRatio,
-  controlSize,
-  frame,
-  pickerStyle,
-  resizable,
-  tag,
-} from '@expo/ui/swift-ui/modifiers';
+import { Pressable, StyleSheet } from 'react-native';
 
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { NoteFigure, subdivisionFigure } from '@/components/note-figure';
+import { Glass } from '@/components/glass';
 import { useTheme } from '@/hooks/use-theme';
 import { ClickRhythm, CLICK_RHYTHMS } from '@/lib/click-rhythm';
-
-const NOTE_ICONS: Record<
-  ClickRhythm,
-  { dark: ImageSourcePropType; light: ImageSourcePropType }
-> = {
-  whole: {
-    light: require('../../assets/images/note-rhythms/whole-light.png'),
-    dark: require('../../assets/images/note-rhythms/whole-dark.png'),
-  },
-  half: {
-    light: require('../../assets/images/note-rhythms/half-light.png'),
-    dark: require('../../assets/images/note-rhythms/half-dark.png'),
-  },
-  quarter: {
-    light: require('../../assets/images/note-rhythms/quarter-light.png'),
-    dark: require('../../assets/images/note-rhythms/quarter-dark.png'),
-  },
-  eighth: {
-    light: require('../../assets/images/note-rhythms/eighth-light.png'),
-    dark: require('../../assets/images/note-rhythms/eighth-dark.png'),
-  },
-  triplet: {
-    light: require('../../assets/images/note-rhythms/triplet-light.png'),
-    dark: require('../../assets/images/note-rhythms/triplet-dark.png'),
-  },
-  sixteenth: {
-    light: require('../../assets/images/note-rhythms/sixteenth-light.png'),
-    dark: require('../../assets/images/note-rhythms/sixteenth-dark.png'),
-  },
-};
-
-/** About 50pt per note: snug around each glyph instead of stretched across the screen. */
-const PICKER_WIDTH = 300;
 
 type ClickRhythmPickerProps = {
   onChange: (rhythm: ClickRhythm) => void;
   value: ClickRhythm;
+  /** The meter's beat note, so the figures show what will really sound. */
+  unit: number;
+  /** Compound meter counted in dotted quarters: the choice is beats only or every eighth. */
+  dotted?: { rate: 1 | 3; onChange: (rate: 1 | 3) => void };
+  height?: number;
 };
 
-export function ClickRhythmPicker({ onChange, value }: ClickRhythmPickerProps) {
+/** Clicks per beat, shown as the beamed figure a player would count, in the meter's own note values. */
+export function ClickRhythmPicker({ onChange, value, unit, dotted, height = 52 }: ClickRhythmPickerProps) {
   const theme = useTheme();
-  const palette = useColorScheme() === 'dark' ? 'dark' : 'light';
-
+  const options = dotted
+    ? ([{ key: 1, label: 'Dotted quarters only', selected: dotted.rate === 1, press: () => dotted.onChange(1) }, { key: 3, label: 'Every eighth note', selected: dotted.rate === 3, press: () => dotted.onChange(3) }] as const)
+    : CLICK_RHYTHMS.map(option => ({ key: option.rate, label: option.label, selected: option.id === value, press: () => onChange(option.id) }));
   return (
-    <View style={styles.shell} testID="click-rhythm-picker">
-      <Host seedColor={theme.accent} style={styles.host}>
-        <Picker
-          label="Click rhythm"
-          modifiers={[pickerStyle('segmented'), controlSize('large'), frame({ width: PICKER_WIDTH })]}
-          onSelectionChange={onChange}
-          selection={value}
-          testID="native-click-rhythm-picker">
-          {CLICK_RHYTHMS.map((option) => (
-            <Image
-              key={option.id}
-              uiImage={ReactNativeImage.resolveAssetSource(NOTE_ICONS[option.id][palette]).uri}
-              modifiers={[
-                tag(option.id),
-                accessibilityLabel(`${option.label} click rhythm`),
-                resizable(),
-                aspectRatio({ contentMode: 'fit' }),
-                frame({ width: 24, height: 30 }),
-              ]}
-            />
-          ))}
-        </Picker>
-      </Host>
-    </View>
+    <Glass style={styles.segments} testID="click-rhythm-picker">
+      {options.map(option => (
+        <Pressable
+          key={option.key}
+          accessibilityRole="button"
+          accessibilityLabel={`${option.label} click rhythm`}
+          accessibilityState={{ selected: option.selected }}
+          onPress={option.press}
+          style={[styles.segment, { minHeight: height }, option.selected && [styles.selected, { backgroundColor: theme.selected }]]}>
+          <NoteFigure {...subdivisionFigure(unit, option.key, !!dotted)} color={option.selected ? theme.ink : theme.ink2} height={Math.round(height * 0.58)} />
+        </Pressable>
+      ))}
+    </Glass>
   );
 }
 
 const styles = StyleSheet.create({
-  // The native control keeps its natural width so the note glyphs are never stretched.
-  shell: {
-    width: '100%',
-    height: 56,
-    alignItems: 'center',
-  },
-  host: {
-    width: PICKER_WIDTH,
-    height: 56,
-  },
+  segments: { flexDirection: 'row', borderRadius: 20, padding: 4, gap: 2, alignSelf: 'stretch' },
+  segment: { flex: 1, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  selected: { shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
 });

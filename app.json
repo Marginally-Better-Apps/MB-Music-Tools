@@ -2,7 +2,7 @@
   "expo": {
     "name": "MB Music Tools",
     "slug": "mb-music-tools",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mbmusictools",
@@ -15,7 +15,7 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "The tuner uses your microphone to measure the pitch you play. Audio stays on your iPhone.",
+        "NSMicrophoneUsageDescription": "The tuner uses your microphone to measure the pitch you play. Audio stays on your device.",
         "UIBackgroundModes": [
           "audio"
         ]
@@ -34,13 +34,13 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#000000",
+          "backgroundColor": "#FFFFFF",
           "image": "./assets/images/splash-icon.png",
           "dark": {
             "backgroundColor": "#000000",
-            "image": "./assets/images/splash-icon.png"
+            "image": "./assets/images/splash-icon-dark.png"
           },
-          "imageWidth": 128
+          "imageWidth": 120
         }
       ],
       "expo-image",

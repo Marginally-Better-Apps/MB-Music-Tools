@@ -2,27 +2,28 @@ appId: com.marginallybetterapps.musictools
 ---
 - launchApp:
     clearState: true
-- repeat:
-    times: 3
-    while:
-      notVisible: "Start metronome"
-    commands:
-      - tapOn:
-          text: "Metronome"
-          retryTapIfNoChange: true
+    permissions:
+      microphone: allow
+- tapOn: Metronome
 - assertVisible: "Tempo, 120 BPM"
-- assertVisible: "Start metronome"
+- assertVisible: Allegro
 - startRecording: metronome
-- tapOn: "Start metronome"
-- assertVisible: "Stop metronome"
+- tapOn: Start metronome
+- assertVisible: Stop metronome
 - tapOn:
     text: "Tap tempo"
     repeat: 4
     delay: 690
-- waitForAnimationToEnd:
-    timeout: 1000
 - assertNotVisible: "Tempo, 120 BPM"
-- assertVisible: "Stop metronome"
-- tapOn: "Stop metronome"
-- assertVisible: "Start metronome"
+- tapOn: '6/8 time'
+- assertVisible: 'Beat 2'
+- tapOn: Custom time
+- tapOn: Done
+- tapOn: Practice
+- assertVisible: Practice with silent bars
+- tapOn: Practice with silent bars
+- swipe:
+    direction: DOWN
+- tapOn: Stop metronome
+- assertVisible: Start metronome
 - stopRecording

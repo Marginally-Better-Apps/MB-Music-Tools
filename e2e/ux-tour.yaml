@@ -1,0 +1,105 @@
+appId: com.marginallybetterapps.musictools
+# Review captures. Development build only: demoHz feeds the tuner a pitch.
+# maestro test --test-output-dir /tmp/ux-run e2e/ux-tour.yaml
+---
+- launchApp:
+    permissions:
+      microphone: allow
+- tapOn:
+    text: Open
+    optional: true
+- extendedWaitUntil:
+    visible: Tuner
+    timeout: 90000
+- tapOn: Tuner
+- assertVisible: Play a note
+- takeScreenshot: 02-tuner-listening
+- openLink: "mbmusictools:///?demoHz=433.5"
+- tapOn:
+    text: Open
+    optional: true
+- assertVisible: "Tuner reading"
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 03-tuner-flat
+- openLink: "mbmusictools:///?demoHz=448.5"
+- tapOn:
+    text: Open
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 04-tuner-sharp
+- openLink: "mbmusictools:///?demoHz=440.3"
+- tapOn:
+    text: Open
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 05-tuner-steady
+- openLink: "mbmusictools:///?demoHz=0"
+- tapOn:
+    text: Open
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 400
+- takeScreenshot: 05b-tuner-last-note
+- tapOn: "Play drone on.*"
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 05c-drone
+- tapOn: Stop drone
+- tapOn: Metronome
+- assertVisible: Start metronome
+- takeScreenshot: 06-metronome
+- tapOn: '7/8 time'
+- tapOn: 'Group as 3 plus 2 plus 2'
+- tapOn: 'Two per beat click rhythm'
+- tapOn: Start metronome
+- takeScreenshot: 07-metronome-playing
+- tapOn: '6/8 time'
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 07b-metronome-six-eight
+- tapOn:
+    id: tempo-number
+- tapOn: "1"
+- tapOn: "0"
+- tapOn: "8"
+- takeScreenshot: 07c-tempo-keypad
+- tapOn: Set tempo
+- tapOn: Practice
+- waitForAnimationToEnd
+- takeScreenshot: 08-sound-sheet
+- swipe:
+    direction: DOWN
+- tapOn: Tuner
+- takeScreenshot: 09-tuner-with-metronome
+- tapOn: "Stop metronome"
+- tapOn: Settings
+- extendedWaitUntil:
+    visible: Appearance
+    timeout: 5000
+- waitForAnimationToEnd
+- takeScreenshot: 10-settings
+- tapOn: Dark appearance
+- tapOn: Close settings
+- openLink: "mbmusictools:///?demoHz=466.9"
+- tapOn:
+    text: Open
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 11-tuner-dark
+- openLink: "mbmusictools:///?demoHz=0"
+- tapOn:
+    text: Open
+    optional: true
+- tapOn: Metronome
+- tapOn: '4/4 time'
+- tapOn: 'Beats only click rhythm'
+- tapOn: Start metronome
+- takeScreenshot: 12-metronome-dark
+- tapOn: Stop metronome
+- tapOn: Settings
+- tapOn: System appearance
+- tapOn: Close settings

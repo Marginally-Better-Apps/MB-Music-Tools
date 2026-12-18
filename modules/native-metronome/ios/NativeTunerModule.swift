@@ -9,15 +9,21 @@ public final class NativeTunerModule: Module {
   private var listening = false
   private var requested = false
   private var generation = 0
-  private var recent: [Double] = []
-  private var misses = 0
 
   public func definition() -> ModuleDefinition {
     Name("NativeTuner")
     Events("onPitch", "onStatus")
+    // Reading the permission never prompts; only `start` asks for the microphone.
+    Function("permission") { () -> String in
+      switch NativeTunerModule.recordPermission {
+      case .granted: return "granted"
+      case .denied: return "denied"
+      case .undetermined: return "undetermined"
+      }
+    }
     AsyncFunction("start") { (promise: Promise) in
       self.requested = true
-      AVAudioSession.sharedInstance().requestRecordPermission { [weak self] allowed in
+      NativeTunerModule.requestRecordPermission { [weak self] allowed in
         DispatchQueue.main.async {
           guard let self else { promise.resolve("unavailable"); return }
           guard self.requested else { promise.resolve("idle"); return }
@@ -41,7 +47,9 @@ public final class NativeTunerModule: Module {
     OnCreate {
       self.observers = [
         NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] notification in self?.audioInterrupted(notification) },
-        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: self.engine, queue: .main) { [weak self] _ in self?.configurationChanged() }
+        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: self.engine, queue: .main) { [weak self] _ in self?.configurationChanged() },
+        // Gating and the click tail follow the route.
+        NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { _ in MusicAudioSession.refreshRoute() }
       ]
     }
   }
@@ -65,9 +73,34 @@ public final class NativeTunerModule: Module {
     }
   }
 
+  private enum RecordPermission { case undetermined, granted, denied }
+
+  private static func requestRecordPermission(_ completion: @escaping (Bool) -> Void) {
+    if #available(iOS 17.0, *) {
+      AVAudioApplication.requestRecordPermission(completionHandler: completion)
+    } else {
+      AVAudioSession.sharedInstance().requestRecordPermission(completion)
+    }
+  }
+
+  private static var recordPermission: RecordPermission {
+    if #available(iOS 17.0, *) {
+      switch AVAudioApplication.shared.recordPermission {
+      case .granted: return .granted
+      case .denied: return .denied
+      default: return .undetermined
+      }
+    }
+    switch AVAudioSession.sharedInstance().recordPermission {
+    case .granted: return .granted
+    case .denied: return .denied
+    default: return .undetermined
+    }
+  }
+
   private func begin() -> String {
     guard !listening else { return "listening" }
-    guard AVAudioSession.sharedInstance().recordPermission == .granted else { return "denied" }
+    guard NativeTunerModule.recordPermission == .granted else { return "denied" }
     do {
       try MusicAudioSession.acquire("tuner")
       let input = engine.inputNode
@@ -75,13 +108,20 @@ public final class NativeTunerModule: Module {
       guard format.sampleRate > 0 && format.channelCount > 0 else { throw NSError(domain: "Microphone unavailable", code: 1) }
       generation += 1
       let token = generation
-      input.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
+      // Clicks are gated on every output that may reach the microphone; only on wired headphones,
+      // or an output the player marked private, is every window analysed whole. The click tail
+      // is measured again on every route change.
+      let tracker = PitchTracker(sampleRate: format.sampleRate) { start, end in
+        ClickSchedule.shared.spans(start: start, end: end, before: 0.005)
+      }
+      input.installTap(onBus: 0, bufferSize: AVAudioFrameCount(tracker.hop), format: format) { [weak self] buffer, time in
         guard let channel = buffer.floatChannelData?[0] else { return }
         let samples = Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
-        let rate = buffer.format.sampleRate
+        let hostTime = time.isHostTimeValid ? AVAudioTime.seconds(forHostTime: time.hostTime) : nil
         self?.analysis.async { [weak self] in
-          let frequency = PitchDetector.frequency(samples, sampleRate: rate)
-          DispatchQueue.main.async { self?.publish(frequency, generation: token) }
+          let readings = samples.withUnsafeBufferPointer { tracker.append($0, hostTime: hostTime) }
+          guard !readings.isEmpty else { return }
+          DispatchQueue.main.async { readings.forEach { self?.publish($0, generation: token) } }
         }
       }
       listening = true
@@ -96,22 +136,14 @@ public final class NativeTunerModule: Module {
     }
   }
 
-  private func publish(_ frequency: Double?, generation token: Int) {
+  private func publish(_ reading: PitchReading, generation token: Int) {
     guard listening && token == generation else { return }
-    guard let frequency else {
-      misses += 1
-      if misses >= 3 {
-        recent.removeAll()
-        sendEvent("onPitch", ["frequency": 0])
-      }
-      return
-    }
-    misses = 0
-    if let previous = recent.last, abs(1200 * log2(frequency / previous)) > 80 { recent.removeAll() }
-    recent.append(frequency)
-    recent = Array(recent.suffix(3))
-    guard recent.count >= 2 else { return }
-    sendEvent("onPitch", ["frequency": recent.sorted()[recent.count / 2]])
+    sendEvent("onPitch", [
+      "frequency": reading.frequency,
+      "confidence": reading.confidence,
+      "level": reading.level,
+      "held": reading.held
+    ])
   }
 
   private func stopListening() {
@@ -119,9 +151,7 @@ public final class NativeTunerModule: Module {
     if listening { engine.inputNode.removeTap(onBus: 0) }
     listening = false
     engine.stop()
-    recent.removeAll()
-    misses = 0
     MusicAudioSession.release("tuner")
-    sendEvent("onPitch", ["frequency": 0])
+    sendEvent("onPitch", ["frequency": 0, "confidence": 0, "level": 0, "held": false])
   }
 }

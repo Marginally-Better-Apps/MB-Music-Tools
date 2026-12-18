@@ -1,45 +1,45 @@
-import {
-  bpmToIntervalMs,
-  calculateTapTempo,
-  clampBpm,
-  interpolateTempoEaseOut,
-} from '@/lib/tempo';
+import { calculateTapTempo, clampBpm, nextTaps, tempoMarking } from '@/lib/tempo';
 
-describe('tempo', () => {
-  test('maps 120 BPM to a 500ms interval', () => {
-    expect(bpmToIntervalMs(120)).toBe(500);
-  });
+test('clamps to the supported range', () => {
+  expect(clampBpm(10)).toBe(30);
+  expect(clampBpm(999)).toBe(300);
+  expect(clampBpm(72.4)).toBe(72);
+});
 
-  test('clamps tempo to 30 and 300', () => {
-    expect(clampBpm(29)).toBe(30);
-    expect(clampBpm(30)).toBe(30);
-    expect(clampBpm(120)).toBe(120);
-    expect(clampBpm(300)).toBe(300);
-    expect(clampBpm(301)).toBe(300);
-  });
+test('answers from the second tap and averages the rest', () => {
+  expect(calculateTapTempo([0])).toBeNull();
+  expect(calculateTapTempo([0, 500])).toBe(120);
+  expect(calculateTapTempo([0, 500, 1000, 1500, 2000])).toBe(120);
+});
 
-  test('averages the intervals from four taps', () => {
-    expect(calculateTapTempo([0, 500, 1010, 1500])).toBe(120);
-  });
+test('a tap far off the running pace starts a new measurement', () => {
+  let taps: number[] = [];
+  for (const time of [0, 500, 1000, 1500]) taps = nextTaps(taps, time);
+  expect(taps).toHaveLength(4);
+  taps = nextTaps(taps, 1750);
+  expect(taps).toEqual([1500, 1750]);
+  taps = nextTaps(taps, 5000);
+  expect(taps).toEqual([5000]);
+});
 
-  test('rounds the measured tap tempo to a whole BPM', () => {
-    expect(calculateTapTempo([0, 487, 974, 1461])).toBe(123);
-  });
+test('keeps at most eight taps', () => {
+  let taps: number[] = [];
+  for (let index = 0; index < 12; index += 1) taps = nextTaps(taps, index * 600);
+  expect(taps).toHaveLength(8);
+  expect(calculateTapTempo(taps)).toBe(100);
+});
 
-  test('clamps measured tap tempo to 30 through 300 BPM', () => {
-    expect(calculateTapTempo([0, 100, 200, 300])).toBe(300);
-    expect(calculateTapTempo([0, 3000, 6000, 9000])).toBe(30);
-  });
+test('names the tempo the way a score would', () => {
+  expect(tempoMarking(40)).toBe('Grave');
+  expect(tempoMarking(72)).toBe('Adagio');
+  expect(tempoMarking(96)).toBe('Andante');
+  expect(tempoMarking(120)).toBe('Allegro');
+  expect(tempoMarking(184)).toBe('Presto');
+  expect(tempoMarking(240)).toBe('Prestissimo');
+});
 
-  test('does not commit a tempo before four taps', () => {
-    expect(calculateTapTempo([0])).toBeNull();
-    expect(calculateTapTempo([0, 500, 1000])).toBeNull();
-  });
-
-  test('interpolates tempo with a quadratic ease-out instead of a linear count', () => {
-    expect(interpolateTempoEaseOut(120, 87, 0)).toBe(120);
-    expect(interpolateTempoEaseOut(120, 87, 0.25)).toBe(106);
-    expect(interpolateTempoEaseOut(120, 87, 0.5)).toBe(95);
-    expect(interpolateTempoEaseOut(120, 87, 1)).toBe(87);
-  });
+test('tempo words follow the felt beat', () => {
+  expect(tempoMarking(120, 2)).toBe('Allegro');
+  expect(tempoMarking(100, 8, true)).toBe('Andante');
+  expect(tempoMarking(210, 8)).toBe('');
 });

@@ -1,9 +1,8 @@
 appId: com.marginallybetterapps.musictools
 ---
-- launchApp
-- tapOn:
-    text: Allow
-    optional: true
+- launchApp:
+    permissions:
+      microphone: allow
 - tapOn: Tuner
 - assertVisible:
     id: tuner-horizon
@@ -12,8 +11,10 @@ appId: com.marginallybetterapps.musictools
 - assertVisible: Start metronome
 - tapOn: Start metronome
 - assertVisible: Stop metronome
-- tapOn: Stop metronome
 - tapOn: Tuner
+- assertVisible: "Metronome playing at .* BPM. Show metronome"
+- tapOn: "Stop metronome"
+- assertNotVisible: "Metronome playing at .*"
 - assertVisible:
     id: tuner-horizon
 - stopRecording

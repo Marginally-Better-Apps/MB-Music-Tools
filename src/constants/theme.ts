@@ -1,6 +1,7 @@
 /**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
+ * Apple's own neutrals (system backgrounds, labels and fills) with one accent:
+ * brass, for the single moment that matters — in tune, on the beat. Controls
+ * float on Liquid Glass; content sits on the plain background.
  */
 
 import '@/global.css';
@@ -9,44 +10,53 @@ import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
-    accent: '#315BE8',
-    accentSoft: '#C9D5FF',
-    success: '#1E9E57',
-    successSoft: '#CDEFD9',
-    tunerOnLock: '#FFFFFF',
-    beatRest: '#D6D8DE',
+    bg: '#FFFFFF',
+    surface: '#EEEEF0',
+    surface2: '#E3E3E8',
+    /** The raised pill that marks a selected segment. */
+    selected: '#FFFFFF',
+    /** A translucent system fill, for the selected item in a glass bar. */
+    fill: 'rgba(120,120,128,0.16)',
+    ink: '#000000',
+    ink2: '#5B5B60',
+    ink3: '#6E6E73',
+    line: '#C7C7CC',
+    hairline: '#D8D8DC',
+    brass: '#A86F0B',
+    brassInk: '#000000',
+    brassText: '#7A5004',
+    brassSoft: '#F6E7C8',
+    corona: '#E8A93A',
+    halo: '#A86F0B',
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
-    accent: '#88A4FF',
-    accentSoft: '#23346E',
-    success: '#4ADE80',
-    successSoft: '#12402A',
-    tunerOnLock: '#000000',
-    beatRest: '#3A3D44',
+    bg: '#000000',
+    surface: '#1C1C1E',
+    surface2: '#2C2C2E',
+    selected: '#636366',
+    fill: 'rgba(120,120,128,0.32)',
+    ink: '#FFFFFF',
+    ink2: '#AEAEB2',
+    ink3: '#98989D',
+    line: '#48484A',
+    hairline: '#2C2C2E',
+    brass: '#F2B544',
+    brassInk: '#1B1408',
+    brassText: '#F2B544',
+    brassSoft: '#3A2C12',
+    corona: '#FFD27A',
+    halo: '#FFD27A',
   },
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
+export type Palette = { [K in ThemeColor]: string };
 
 export const Fonts = Platform.select({
   ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
     sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
     serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
     rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
     mono: 'ui-monospace',
   },
   default: {
@@ -73,5 +83,9 @@ export const Spacing = {
   six: 64,
 } as const;
 
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
-export const MaxContentWidth = 800;
+/** Physical spring for anything a hand or a voice drives. */
+export const FollowSpring = { stiffness: 170, damping: 22, mass: 1 } as const;
+/** Soft spring while locked, so tiny residual jitter barely moves the disc. */
+export const LockedSpring = { stiffness: 140, damping: 24, mass: 1 } as const;
+/** Snappier spring for the lock moment. */
+export const SnapSpring = { stiffness: 420, damping: 32, mass: 1 } as const;

@@ -1,54 +1,113 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { SymbolView } from 'expo-symbols';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { AppState, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { useLocalSearchParams } from 'expo-router';
+
+import { MetronomeView } from '@/components/metronome-view';
 import { SettingsSheet } from '@/components/settings-sheet';
-import { TunerLens } from '@/components/tuner-lens';
-import { TunerTranspositionMenu } from '@/components/tuner-transposition-menu';
+import { ToolDock } from '@/components/tool-dock';
+import { DroneChip, IconButton, InstrumentMenu, RunningChip } from '@/components/top-bar';
+import { TunerView } from '@/components/tuner-view';
+import { setVisibleTool, useBeatRelease, useMetronome } from '@/hooks/use-metronome';
+import { drone, useDronePlaying } from '@/hooks/use-drone';
 import { useTheme } from '@/hooks/use-theme';
-import { useTuner } from '@/hooks/use-tuner';
+import { setDemoFrequency } from '@/lib/demo-pitch';
+import { getPreferences, savePreferences, Tool, usePreferences } from '@/lib/preferences';
 
-/** Once locked, stay locked until the pitch drifts past this many cents (matches the haptic re-arm). */
-const RELEASE_CENTS = 6;
+const BAR_HEIGHT = 56;
+const DOCK_HEIGHT = 56;
 
-export default function TunerScreen() {
+/** Room for both tools at once: iPad, or a wide Split View pane. */
+function canShowBoth(width: number, height: number) {
+  return width >= 700 && height >= 600;
+}
+
+export default function Home() {
   const theme = useTheme();
-  const { width } = useWindowDimensions();
-  const { pitch, inTune, status } = useTuner();
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const { tool: savedTool, lastSingle } = usePreferences();
+  const metronome = useMetronome();
+  useBeatRelease(metronome.playing);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { demoHz, demoTool } = useLocalSearchParams<{ demoHz?: string; demoTool?: string }>();
+  useEffect(() => { if (__DEV__) setDemoFrequency(Number(demoHz)); }, [demoHz]);
   useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
-    const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => listener.remove();
-  }, []);
-  // Hysteresis keeps the lens from flickering between locked and unlocked at the edge of the window.
-  const [locked, setLocked] = useState(false);
-  const nextLocked = inTune || (locked && pitch !== null && Math.abs(pitch.cents) <= RELEASE_CENTS);
-  if (nextLocked !== locked) setLocked(nextLocked);
-  const micBlocked = status === 'denied' || status === 'unavailable';
-  const diameter = Math.min(width - 128, 300);
+    if (__DEV__ && (demoTool === 'tuner' || demoTool === 'metronome' || demoTool === 'both')) savePreferences({ tool: demoTool });
+  }, [demoTool]);
+  const allowBoth = canShowBoth(width, height);
+  const preferred: Tool = savedTool ?? (allowBoth ? 'both' : 'tuner');
+  const tool: Tool = preferred === 'both' && !allowBoth ? lastSingle : preferred;
+  const droning = useDronePlaying();
+  setVisibleTool(tool);
 
-  return <ThemedView style={styles.screen}>
-    <SafeAreaView style={styles.safeArea}>
-      <TunerTranspositionMenu />
-      <SettingsSheet />
-      <View style={styles.stage}>
-        <TunerLens pitch={micBlocked ? null : pitch} locked={nextLocked && !micBlocked} reduceMotion={reduceMotion} diameter={diameter} />
-        {micBlocked && <Pressable accessibilityRole="button" accessibilityLabel="Open microphone settings" onPress={() => { void Linking.openSettings(); }} style={[styles.permission, { marginTop: diameter / 2 + 40, backgroundColor: theme.backgroundElement }]}>
-          <SymbolView name="mic.slash" tintColor={theme.textSecondary} size={20} />
-          <ThemedText>{status === 'denied' ? 'Microphone access is off' : 'Microphone unavailable'}</ThemedText>
-          <SymbolView name="arrow.up.right" tintColor={theme.textSecondary} size={14} />
-        </Pressable>}
+  // A drone left sounding behind a locked phone is a surprise; stop it unless the metronome is also playing.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', next => {
+      if (next === 'background' && !metronome.playing) drone.stop();
+    });
+    return () => subscription.remove();
+  }, [metronome.playing]);
+
+  // Count launches once, to retire first-use hints after a few sessions.
+  useEffect(() => { savePreferences({ launches: getPreferences().launches + 1 }); }, []);
+
+  useEffect(() => {
+    if (!metronome.playing) return;
+    void activateKeepAwakeAsync('metronome').catch(() => {});
+    return () => { void deactivateKeepAwake('metronome').catch(() => {}); };
+  }, [metronome.playing]);
+
+  const contentWidth = width - insets.left - insets.right;
+  const contentHeight = height - insets.top - insets.bottom - BAR_HEIGHT - DOCK_HEIGHT - 16;
+  const row = width > height;
+  // Both: the metronome needs its controls, the tuner needs its disc — split unevenly.
+  const paneWidth = tool === 'both' && row ? contentWidth * 0.5 : contentWidth;
+  const tunerHeight = tool === 'both' && !row ? contentHeight * 0.52 : contentHeight;
+  const metronomeHeight = tool === 'both' && !row ? contentHeight - tunerHeight : contentHeight;
+
+  return (
+    <View style={[styles.screen, { backgroundColor: theme.bg, paddingTop: insets.top, paddingBottom: insets.bottom + 8, paddingLeft: insets.left, paddingRight: insets.right }]}>
+      <View style={styles.bar}>
+        <View style={styles.barSide}>{tool !== 'metronome' && <InstrumentMenu />}</View>
+        <View style={styles.barCenter}>
+          {tool === 'tuner' && metronome.playing && <RunningChip bpm={metronome.bpm} onOpen={() => savePreferences({ tool: 'metronome', lastSingle: 'metronome' })} />}
+          {tool === 'metronome' && droning && <DroneChip />}
+        </View>
+        <View style={[styles.barSide, styles.barRight]}>
+          <IconButton symbol="gearshape" label="Settings" onPress={() => setSettingsOpen(true)} testID="settings-button" />
+        </View>
       </View>
-    </SafeAreaView>
-  </ThemedView>;
+
+      <View style={[styles.content, { flexDirection: row ? 'row' : 'column' }]}>
+        {tool !== 'metronome' && (
+          <Animated.View key="tuner" entering={FadeIn.duration(220)} style={{ width: paneWidth, height: tunerHeight, overflow: 'hidden' }}>
+            <TunerView width={paneWidth} height={tunerHeight} />
+          </Animated.View>
+        )}
+        {tool === 'both' && <View style={[row ? styles.dividerV : styles.dividerH, { backgroundColor: theme.hairline }]} />}
+        {tool !== 'tuner' && (
+          <Animated.View key={`metronome-${tool}`} entering={FadeIn.duration(220)} style={{ width: paneWidth, height: metronomeHeight }}>
+            <MetronomeView width={paneWidth} height={metronomeHeight} />
+          </Animated.View>
+        )}
+      </View>
+
+      <ToolDock value={tool} allowBoth={allowBoth} metronomePlaying={metronome.playing} onChange={next => savePreferences(next === 'both' ? { tool: next } : { tool: next, lastSingle: next })} />
+      <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  safeArea: { flex: 1, alignItems: 'center' },
-  stage: { ...StyleSheet.absoluteFill, pointerEvents: 'box-none', alignItems: 'center', justifyContent: 'center' },
-  permission: { position: 'absolute', top: '50%', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, borderRadius: 22 },
+  bar: { height: BAR_HEIGHT, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
+  barSide: { flex: 1, flexDirection: 'row' },
+  barRight: { justifyContent: 'flex-end' },
+  barCenter: { alignItems: 'center' },
+  content: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  dividerV: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', marginVertical: 48 },
+  dividerH: { height: StyleSheet.hairlineWidth, alignSelf: 'stretch', marginHorizontal: 48 },
 });

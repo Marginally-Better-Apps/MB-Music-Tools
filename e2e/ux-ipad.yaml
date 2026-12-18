@@ -1,0 +1,53 @@
+appId: com.marginallybetterapps.musictools
+# iPad review captures (development build): both tools side by side, portrait and landscape.
+---
+- launchApp:
+    permissions:
+      microphone: allow
+- tapOn:
+    text: Open
+    optional: true
+- setOrientation: PORTRAIT
+- extendedWaitUntil:
+    visible:
+      id: tool-tuner
+    timeout: 90000
+- tapOn:
+    id: tool-both
+- openLink: "mbmusictools:///?demoHz=436.0"
+- tapOn:
+    text: Open
+    optional: true
+- tapOn: Start metronome
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: ipad-01-both-portrait
+- setOrientation: LANDSCAPE_LEFT
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: ipad-02-both-landscape
+- openLink: "mbmusictools:///?demoHz=436.0&demoTool=metronome"
+- tapOn:
+    text: Open
+    optional: true
+- setOrientation: LANDSCAPE_LEFT
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: ipad-03-metronome-landscape
+- openLink: "mbmusictools:///?demoHz=440.2&demoTool=tuner"
+- tapOn:
+    text: Open
+    optional: true
+- setOrientation: LANDSCAPE_LEFT
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: ipad-04-tuner-landscape
+- openLink: "mbmusictools:///?demoHz=0"
+- tapOn:
+    text: Open
+    optional: true
+- openLink: "mbmusictools:///?demoTool=both"
+- tapOn:
+    text: Open
+    optional: true
+- setOrientation: PORTRAIT

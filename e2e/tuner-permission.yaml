@@ -1,16 +1,20 @@
 appId: com.marginallybetterapps.musictools
 ---
+# First launch never fires the system prompt cold: the tuner asks first.
+- launchApp:
+    clearState: true
+- tapOn: Tuner
+- assertVisible: Start tuner
+- assertVisible: "Listens with your microphone. Nothing is recorded."
 - launchApp:
     permissions:
       microphone: deny
 - tapOn: Tuner
 - assertVisible: Open microphone settings
-- assertVisible:
-    id: tuner-horizon
+- assertVisible: Microphone is off
 - launchApp:
     permissions:
       microphone: allow
 - tapOn: Tuner
 - assertNotVisible: Open microphone settings
-- assertVisible:
-    id: tuner-horizon
+- assertVisible: Play a note
