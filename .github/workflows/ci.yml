@@ -15,150 +15,85 @@ permissions:
   contents: read
 
 jobs:
-  scripts:
-    name: Release policy tests
+  lint:
+    name: Lint and policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Repository policy
+        run: scripts/check-policy.sh
+      - name: SwiftLint
+        run: docker run --rm -v "$PWD:/work" -w /work ghcr.io/realm/swiftlint:0.65.1 swiftlint lint --strict --quiet
+      - name: Script tests
+        run: for test in scripts/test-*.py; do python3 "$test"; done
+
+  core:
+    name: MusicCore tests on Linux
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/cache@v4
         with:
-          node-version: 24
-          cache: npm
-      - name: Install JavaScript dependencies
-        run: npm ci
-      - name: Test semantic versioning
-        run: python3 scripts/test-semantic-version.py
-      - name: Test simulator selection
-        run: python3 scripts/test-select-simulator.py
-      - name: Test simulator screenshot capture
-        run: bash scripts/test-capture-ios-screenshot.sh
-      - name: Test CI workflow safeguards
-        run: python3 scripts/test-ci-workflows.py
-      - name: Test Autoloader install link
-        run: python3 scripts/test-autoloader-link.py
-      - name: Test app
-        run: npm test
-      - name: Typecheck
-        run: npm run typecheck
-      - name: Lint
-        run: npm run lint
+          path: MusicCore/.build
+          key: core-${{ runner.os }}-${{ hashFiles('MusicCore/**/*.swift') }}
+          restore-keys: core-${{ runner.os }}-
+      - name: Swift Testing
+        run: |
+          swift --version
+          swift test --package-path MusicCore --parallel
 
-  ios:
-    name: iOS build (iPhone Simulator)
+  app:
+    name: iOS build and UI tests
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
+      - uses: ./.github/actions/setup-xcode
 
-      - name: Install JavaScript dependencies
-        run: npm ci
-
-      - name: Select iOS 26 SDK Xcode
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          candidates=(/Applications/Xcode_26.[4-9]*.app)
-          if [[ ${#candidates[@]} -eq 0 ]]; then
-            echo "error: no Xcode 26.4+ install found" >&2
-            ls -d /Applications/Xcode*.app >&2 || true
-            exit 1
-          fi
-          XCODE_APP="$(printf '%s\n' "${candidates[@]}" | sort -V | tail -1)"
-          sudo xcode-select -s "${XCODE_APP}/Contents/Developer"
-          xcodebuild -version
-          xcrun --sdk iphonesimulator --show-sdk-version
-
-      - name: Fingerprint Xcode toolchain
-        id: xcode
-        run: |
-          set -euo pipefail
-          xcodebuild -version
-          echo "cache-key=$(xcodebuild -version | shasum -a 256 | awk '{print $1}')" >> "$GITHUB_OUTPUT"
-
-      - name: Test native pitch detector
-        run: ./scripts/test-native-audio.sh
-
-      - name: Select and boot simulator
+      - name: Boot simulator
         id: simulator
         run: |
           set -euo pipefail
-          DEVICE_ID="$(./scripts/select-simulator.py iPhone)"
+          DEVICE_ID="$(scripts/select-simulator.py iPhone)"
           echo "id=$DEVICE_ID" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$DEVICE_ID" 2>/dev/null || true
 
-      - name: Generate iOS project
-        run: CI=1 npx expo prebuild --platform ios --no-install
-
-      - name: Cache CocoaPods
-        id: pods-cache
+      - name: Cache DerivedData
         uses: actions/cache@v4
         with:
-          path: ios/Pods
-          key: ios-pods-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'app.json', 'modules/**', 'plugins/**') }}
-          restore-keys: |
-            ios-pods-v1-${{ runner.os }}-${{ runner.arch }}-
+          path: build/DerivedData
+          key: app-${{ runner.os }}-${{ hashFiles('project.yml', 'App/**', 'MusicCore/Sources/**', 'UITests/**') }}
+          restore-keys: app-${{ runner.os }}-
 
-      - name: Install CocoaPods
-        working-directory: ios
-        run: pod install
+      - name: Build for testing
+        run: make build-for-testing SIMULATOR=${{ steps.simulator.outputs.id }}
 
-      - name: Cache test build
-        id: test-build-cache
-        uses: actions/cache@v4
-        with:
-          path: DerivedData/CI
-          key: ios-ci-v3-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.cache-key }}-${{ hashFiles('package-lock.json', 'app.json', 'package.json', 'src/**', 'assets/**', 'modules/**', 'plugins/**') }}
-          restore-keys: |
-            ios-ci-v3-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.cache-key }}-
+      - name: Check the built app
+        run: python3 scripts/check-built-app.py "$(find build/DerivedData/Build/Products -maxdepth 2 -path '*iphonesimulator/MBMusicTools.app' | head -1)"
 
-      - name: Build app on cold cache
-        if: steps.test-build-cache.outputs.cache-hit != 'true'
+      - name: UI tests with a screen recording
         env:
-          FORCE_BUNDLING: "1"
-          RCT_NO_LAUNCH_PACKAGER: "1"
+          SIMULATOR: ${{ steps.simulator.outputs.id }}
         run: |
           set -euo pipefail
-          xcodebuild build \
-            -workspace ios/MBMusicTools.xcworkspace \
-            -scheme MBMusicTools \
-            -configuration Release \
-            -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}" \
-            -derivedDataPath DerivedData/CI \
-            ONLY_ACTIVE_ARCH=YES \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO
-
-      - name: Verify bundled app without rebuilding
-        run: |
-          set -euo pipefail
-          xcrun simctl bootstatus "${{ steps.simulator.outputs.id }}" -b
-          APP="$(find DerivedData/CI/Build/Products -path '*iphonesimulator/MBMusicTools.app' -type d | head -1)"
-          test -n "$APP"
-          BUNDLE="$(find "$APP" \( -name '*.jsbundle' -o -name '*.hbc' \) | head -1)"
-          test -n "$BUNDLE"
-          python3 scripts/test-built-app.py "$APP"
-
-      - name: Verify universal iOS device family
-        run: |
-          set -euo pipefail
-          FAMILY="$(xcodebuild -workspace ios/MBMusicTools.xcworkspace -scheme MBMusicTools -showBuildSettings | awk -F ' = ' '/TARGETED_DEVICE_FAMILY/{print $2; exit}')"
-          test "$FAMILY" = "1,2"
-
-      - name: Package simulator app for local acceptance
-        run: |
-          set -euo pipefail
-          APP="$(find DerivedData/CI/Build/Products -path '*iphonesimulator/MBMusicTools.app' -type d | head -1)"
+          xcrun simctl bootstatus "$SIMULATOR" -b
           mkdir -p artifacts
-          ditto -c -k --sequesterRsrc --keepParent "$APP" artifacts/MBMusicTools-simulator.zip
+          xcrun simctl io "$SIMULATOR" recordVideo --codec h264 --force artifacts/ui-tests.mp4 &
+          RECORDER=$!
+          trap 'kill -INT "$RECORDER" 2>/dev/null || true; wait "$RECORDER" || true' EXIT
+          make test-ui SIMULATOR="$SIMULATOR"
 
-      - name: Upload simulator app
+      - name: Export screenshots
+        if: always()
+        run: xcrun xcresulttool export attachments --path build/results.xcresult --output-path artifacts/screenshots || true
+
+      - name: Upload verification artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: MBMusicTools-simulator
-          path: artifacts/MBMusicTools-simulator.zip
-          retention-days: 7
+          name: verification-${{ github.event.pull_request.number || github.run_number }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 14

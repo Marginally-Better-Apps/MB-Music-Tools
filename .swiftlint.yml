@@ -1,0 +1,145 @@
+included:
+  - App
+  - MusicCore/Sources
+  - MusicCore/Tests
+  - UITests
+  - scripts
+excluded:
+  - MusicCore/.build
+  - build
+strict: true
+reporter: github-actions-logging
+
+disabled_rules:
+  - trailing_comma
+  - todo
+  - nesting
+
+opt_in_rules:
+  - accessibility_label_for_image
+  - accessibility_trait_for_button
+  - closure_end_indentation
+  - closure_spacing
+  - collection_alignment
+  - contains_over_filter_count
+  - contains_over_first_not_nil
+  - discouraged_assert
+  - discouraged_optional_boolean
+  - empty_collection_literal
+  - empty_count
+  - empty_string
+  - fatal_error_message
+  - first_where
+  - flatmap_over_map_reduce
+  - force_unwrapping
+  - identical_operands
+  - implicitly_unwrapped_optional
+  - last_where
+  - legacy_multiple
+  - modifier_order
+  - multiline_parameters
+  - operator_usage_whitespace
+  - private_swiftui_state
+  - redundant_nil_coalescing
+  - redundant_type_annotation
+  - sorted_first_last
+  - sorted_imports
+  - static_operator
+  - toggle_bool
+  - unavailable_function
+  - unhandled_throwing_task
+  - unneeded_parentheses_in_closure_argument
+  - unowned_variable_capture
+  - vertical_whitespace_closing_braces
+  - yoda_condition
+
+line_length:
+  warning: 140
+  ignores_urls: true
+identifier_name:
+  min_length: 1
+  max_length: 50
+type_body_length:
+  warning: 250
+file_length:
+  warning: 400
+function_body_length:
+  warning: 60
+cyclomatic_complexity:
+  warning: 12
+
+custom_rules:
+  no_comments:
+    name: No comments
+    regex: (//|/\*)(?!\s*swiftlint:)
+    match_kinds: [comment, doccomment]
+    message: Delete the comment. Rename things until the code explains itself, or turn the rule into a test or a lint rule.
+    severity: error
+  no_main_queue:
+    name: No DispatchQueue.main
+    regex: DispatchQueue\.main
+    message: Isolate to @MainActor, or use MainActor.assumeIsolated when a system API already calls back on the main queue.
+    severity: error
+  no_appear_handlers:
+    name: No onAppear or onDisappear
+    regex: \.on(Appear|Disappear)\s*[({]
+    message: Use .task or .task(id:) so the work is cancelled with the view, the SwiftUI equivalent of banning useEffect.
+    severity: error
+  no_view_side_effect_observers:
+    name: No onReceive
+    regex: \.onReceive\s*\(
+    message: Observe state through an @Observable model, or consume an AsyncSequence inside .task.
+    severity: error
+  no_combine_observation:
+    name: Use Observation
+    regex: (\bObservableObject\b|@Published\b|@StateObject\b|@ObservedObject\b|@EnvironmentObject\b)
+    message: Use @Observable classes with @State, @Environment and @Bindable.
+    severity: error
+  no_any_view:
+    name: No AnyView
+    regex: \bAnyView\b
+    message: Use @ViewBuilder or a concrete view type; AnyView defeats SwiftUI diffing.
+    severity: error
+  no_unchecked_isolation:
+    name: No unchecked concurrency escapes
+    regex: (@unchecked\s+Sendable|nonisolated\(unsafe\)|@preconcurrency)
+    message: Make the type actually Sendable, isolate it to an actor, or protect it with a Mutex.
+    severity: error
+  no_detached_tasks:
+    name: No Task.detached
+    regex: Task\.detached
+    message: Detached tasks drop priority, cancellation and isolation. Use a structured task or an actor.
+    severity: error
+  no_timers:
+    name: No Timer
+    regex: \bTimer\.(scheduledTimer|publish)
+    message: Use TimelineView for drawing, Task.sleep inside .task for loops, or a DispatchSourceTimer inside an actor for audio.
+    severity: error
+  no_blocking_sleep:
+    name: No blocking sleep
+    regex: (Thread\.sleep|(?<![.\w])u?sleep\()
+    message: Never block a thread. Use try await Task.sleep(for:).
+    severity: error
+  no_print:
+    name: No print
+    regex: \bprint\(
+    message: Use os.Logger, or surface the state in the UI or a test assertion.
+    severity: error
+  no_raw_user_defaults:
+    name: Preferences go through PreferenceStore
+    regex: UserDefaults\.standard
+    excluded: App/PreferenceStore\.swift
+    message: Read and write settings through PreferenceStore so decoding and validation stay in MusicCore.
+    severity: error
+  no_platform_imports_in_core:
+    name: MusicCore stays portable
+    regex: import\s+(SwiftUI|UIKit|AVFoundation|AVFAudio|Combine)\b
+    included: MusicCore/Sources/.*\.swift
+    message: MusicCore is Foundation-only so its tests run on Linux in seconds. Put platform code in App/.
+    severity: error
+  no_xctest_in_core:
+    name: Swift Testing in MusicCore
+    regex: import\s+XCTest\b
+    included: MusicCore/Tests/.*\.swift
+    message: Use Swift Testing (import Testing, @Test, #expect). XCTest is only for UITests.
+    severity: error

@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-# Gala Engine test gate: type correctness and the Jest suite.
 set -euo pipefail
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
-source scripts/gala-prepare.sh
-install_js_dependencies
-
-npm run typecheck
-npx jest --runInBand --testTimeout=60000
+make lint core scripts

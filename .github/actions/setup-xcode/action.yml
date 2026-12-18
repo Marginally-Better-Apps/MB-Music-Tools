@@ -1,0 +1,37 @@
+name: Set up Xcode
+description: Select the newest Xcode 26.4 or later and install the pinned XcodeGen.
+runs:
+  using: composite
+  steps:
+    - name: Select Xcode
+      shell: bash
+      run: |
+        set -euo pipefail
+        shopt -s nullglob
+        candidates=(/Applications/Xcode_26.[4-9]*.app)
+        if [[ ${#candidates[@]} -eq 0 ]]; then
+          echo "::error::No Xcode 26.4+ install found"
+          ls -d /Applications/Xcode*.app >&2 || true
+          exit 1
+        fi
+        XCODE_APP="$(printf '%s\n' "${candidates[@]}" | sort -V | tail -1)"
+        sudo xcode-select -s "${XCODE_APP}/Contents/Developer"
+        xcodebuild -version
+
+    - name: Cache XcodeGen
+      uses: actions/cache@v4
+      with:
+        path: ~/.local/xcodegen
+        key: xcodegen-2.46.0-${{ runner.os }}
+
+    - name: Install XcodeGen
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [[ ! -x "$HOME/.local/xcodegen/bin/xcodegen" ]]; then
+          curl -fsSL https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip -o "$RUNNER_TEMP/xcodegen.zip"
+          mkdir -p "$HOME/.local"
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$HOME/.local"
+        fi
+        echo "$HOME/.local/xcodegen/bin" >> "$GITHUB_PATH"
+        "$HOME/.local/xcodegen/bin/xcodegen" --version

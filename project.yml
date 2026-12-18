@@ -1,0 +1,87 @@
+name: MBMusicTools
+options:
+  bundleIdPrefix: com.marginallybetterapps
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+packages:
+  MusicCore:
+    path: MusicCore
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    GCC_TREAT_WARNINGS_AS_ERRORS: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+    MARKETING_VERSION: "1.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+  configs:
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+targets:
+  MBMusicTools:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+    dependencies:
+      - package: MusicCore
+    settings:
+      base:
+        PRODUCT_NAME: MBMusicTools
+        PRODUCT_BUNDLE_IDENTIFIER: com.marginallybetterapps.musictools
+        INFOPLIST_KEY_CFBundleDisplayName: MB Music Tools
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: The tuner uses your microphone to measure the pitch you play. Audio stays on your device.
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        GENERATE_INFOPLIST_FILE: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: MB Music Tools
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        UIBackgroundModes: [audio]
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+          UIImageName: LaunchIcon
+          UIImageRespectsSafeAreaInsets: true
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [mbmusictools, com.marginallybetterapps.musictools]
+  MBMusicToolsUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: MBMusicTools
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.marginallybetterapps.musictools.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: MBMusicTools
+schemes:
+  MBMusicTools:
+    build:
+      targets:
+        MBMusicTools: all
+        MBMusicToolsUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - MBMusicToolsUITests
+        - package: MusicCore/MusicCoreTests
+      gatherCoverageData: false
+    archive:
+      config: Release

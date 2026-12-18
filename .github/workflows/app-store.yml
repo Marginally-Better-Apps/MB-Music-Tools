@@ -1,0 +1,84 @@
+name: Publish to App Store Connect
+
+on:
+  workflow_dispatch:
+    inputs:
+      destination:
+        description: Where the build goes after upload
+        type: choice
+        options: [testflight, app-store-review]
+        default: testflight
+      version:
+        description: Marketing version (blank uses project.yml)
+        type: string
+        required: false
+      whats_new:
+        description: What's New text for App Store review
+        type: string
+        default: Bug fixes and improvements.
+
+concurrency:
+  group: app-store-connect
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Archive, sign and upload
+    runs-on: macos-26
+    timeout-minutes: 90
+    environment: app-store
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-xcode
+
+      - name: Policy and core tests
+        run: |
+          scripts/check-policy.sh
+          swift test --package-path MusicCore --parallel
+
+      - name: Install the App Store Connect key
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.appstoreconnect/private_keys
+          printf '%s\n' "$ASC_PRIVATE_KEY" > ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          chmod 600 ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+
+      - name: Archive and upload
+        id: upload
+        env:
+          VERSION: ${{ inputs.version }}
+        run: scripts/publish-app-store.sh
+
+      - name: Add to TestFlight
+        if: inputs.destination == 'testflight'
+        run: >-
+          swift scripts/asc.swift testflight
+          --version "${{ steps.upload.outputs.version }}"
+          --build "${{ steps.upload.outputs.build }}"
+          --group "${{ vars.TESTFLIGHT_GROUP || 'Team' }}"
+
+      - name: Submit for App Store review
+        if: inputs.destination == 'app-store-review'
+        env:
+          WHATS_NEW: ${{ inputs.whats_new }}
+        run: >-
+          swift scripts/asc.swift submit
+          --version "${{ steps.upload.outputs.version }}"
+          --build "${{ steps.upload.outputs.build }}"
+          --whats-new "$WHATS_NEW"
+
+      - name: Summary
+        run: echo "MB Music Tools ${{ steps.upload.outputs.version }} (${{ steps.upload.outputs.build }}) went to ${{ inputs.destination }}." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the key
+        if: always()
+        run: rm -rf ~/.appstoreconnect

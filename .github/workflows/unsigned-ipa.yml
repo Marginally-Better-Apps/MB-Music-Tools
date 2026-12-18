@@ -21,80 +21,23 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install JavaScript dependencies
-        run: npm ci
-
-      - name: Select iOS 26 SDK Xcode
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          candidates=(/Applications/Xcode_26.[4-9]*.app)
-          if [[ ${#candidates[@]} -eq 0 ]]; then
-            echo "error: no Xcode 26.4+ install found" >&2
-            ls -d /Applications/Xcode*.app >&2 || true
-            exit 1
-          fi
-          XCODE_APP="$(printf '%s\n' "${candidates[@]}" | sort -V | tail -1)"
-          sudo xcode-select -s "${XCODE_APP}/Contents/Developer"
-          xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
-
-      - name: Fingerprint Xcode toolchain
-        id: xcode
-        run: |
-          set -euo pipefail
-          xcodebuild -version
-          echo "cache-key=$(xcodebuild -version | shasum -a 256 | awk '{print $1}')" >> "$GITHUB_OUTPUT"
-
-      - name: Generate iOS project
-        run: CI=1 npx expo prebuild --platform ios --no-install
-
-      - name: Cache CocoaPods
-        uses: actions/cache@v4
-        with:
-          path: ios/Pods
-          key: ios-pods-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'app.json', 'modules/**', 'plugins/**') }}
-          restore-keys: |
-            ios-pods-v1-${{ runner.os }}-${{ runner.arch }}-
-
-      - name: Install CocoaPods
-        working-directory: ios
-        run: pod install
+      - uses: ./.github/actions/setup-xcode
 
       - name: Cache DerivedData
         uses: actions/cache@v4
         with:
-          path: DerivedData/Archive
-          key: ios-archive-v3-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.cache-key }}-${{ hashFiles('package-lock.json', 'app.json', 'package.json', 'src/**', 'assets/**', 'modules/**', 'plugins/**') }}
-          restore-keys: |
-            ios-archive-v3-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.cache-key }}-
+          path: build/DerivedData
+          key: archive-${{ runner.os }}-${{ hashFiles('project.yml', 'App/**', 'MusicCore/Sources/**') }}
+          restore-keys: archive-${{ runner.os }}-
 
       - name: Archive without signing
-        run: |
-          set -euo pipefail
-          RCT_NO_LAUNCH_PACKAGER=1 xcodebuild archive \
-            -workspace ios/MBMusicTools.xcworkspace \
-            -scheme MBMusicTools \
-            -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -archivePath "$PWD/build/MBMusicTools.xcarchive" \
-            -derivedDataPath "$PWD/DerivedData/Archive" \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            DEVELOPMENT_TEAM="" \
-            CURRENT_PROJECT_VERSION="${{ github.run_number }}"
+        run: make archive CURRENT_PROJECT_VERSION="${{ github.run_number }}"
 
       - name: Package IPA
         run: |
           set -euo pipefail
           ./scripts/package-ipa.sh build/MBMusicTools.xcarchive artifacts/MB-Music-Tools-unsigned.ipa
-          ./scripts/assert-embedded-bundle.sh artifacts/MB-Music-Tools-unsigned.ipa
+          python3 scripts/check-built-app.py artifacts/MB-Music-Tools-unsigned.ipa
 
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4

@@ -1,7 +1,11 @@
-// Usage: swift scripts/brand-store-screenshots.swift RAW_DIRECTORY OUTPUT_DIRECTORY
-// Captures stay intact; this only adds the store-page background and captions.
 import AppKit
 
+enum ScreenshotError: Error {
+  case usage
+  case unreadable(String)
+}
+
+guard CommandLine.arguments.count == 3 else { throw ScreenshotError.usage }
 let input = URL(fileURLWithPath: CommandLine.arguments[1])
 let output = URL(fileURLWithPath: CommandLine.arguments[2])
 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
@@ -15,14 +19,15 @@ let captions = [
 
 for (name, headline, subtitle) in captions {
   let source = input.appendingPathComponent("\(name).png")
-  let bitmap = NSBitmapImageRep(data: try Data(contentsOf: source))!
+  guard let bitmap = NSBitmapImageRep(data: try Data(contentsOf: source)),
+        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) else { throw ScreenshotError.unreadable(name) }
   let size = NSSize(width: bitmap.pixelsWide, height: bitmap.pixelsHigh)
-  let canvas = CGContext(
+  guard let canvas = CGContext(
     data: nil, width: bitmap.pixelsWide, height: bitmap.pixelsHigh,
     bitsPerComponent: 8, bytesPerRow: bitmap.pixelsWide * 4,
-    space: CGColorSpace(name: CGColorSpace.sRGB)!,
+    space: colorSpace,
     bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-  )!
+  ) else { throw ScreenshotError.unreadable(name) }
   NSGraphicsContext.saveGraphicsState()
   NSGraphicsContext.current = NSGraphicsContext(cgContext: canvas, flipped: false)
   NSColor(srgbRed: 0.055, green: 0.075, blue: 0.15, alpha: 1).setFill()
@@ -40,7 +45,6 @@ for (name, headline, subtitle) in captions {
   text(headline, y: size.height - width * 0.29, scale: 0.064, weight: .bold, color: .white)
   text(subtitle, y: size.height - width * 0.36, scale: 0.032, weight: .regular,
        color: NSColor(srgbRed: 0.75, green: 0.79, blue: 0.87, alpha: 1))
-  // Use the same scale in both axes, preserving every control and the status bar.
   let scale: CGFloat = min(0.82, (size.height - width * 0.48) / size.height)
   let rect = NSRect(x: (width - width * scale) / 2, y: width * 0.055,
                     width: width * scale, height: size.height * scale)
@@ -52,6 +56,9 @@ for (name, headline, subtitle) in captions {
   image.draw(in: rect, from: NSRect(origin: .zero, size: size), operation: .sourceOver, fraction: 1)
   NSGraphicsContext.restoreGraphicsState()
   NSGraphicsContext.restoreGraphicsState()
-  let result = NSBitmapImageRep(cgImage: canvas.makeImage()!)
-  try result.representation(using: .png, properties: [:])!.write(to: output.appendingPathComponent("\(name).png"))
+  guard let image = canvas.makeImage(),
+        let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
+    throw ScreenshotError.unreadable(name)
+  }
+  try png.write(to: output.appendingPathComponent("\(name).png"))
 }

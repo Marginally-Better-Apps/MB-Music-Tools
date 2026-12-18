@@ -1,58 +1,67 @@
 # Marginally Better Music Tools
 
-Free, open-source music tools for iPhone, built for the band student who deserves a great tuner, metronome, and practice companion without a subscription.
+Free, open-source music tools for iPhone and iPad, built for the band student who deserves a great tuner and metronome without a subscription.
 
-Tuner and Metronome are native tabs. Compact width (iPhone and iPad Split View) keeps the tab bar; regular-width iPad uses sidebar-adaptable chrome.
+The app is native Swift and SwiftUI. Tuner and Metronome are tabs; on a regular-width iPad they become a sidebar.
 
-## Product direction
+## Layout
 
-- iOS first, with Android and web kept healthy where practical
-- Native Apple interaction patterns and Liquid Glass through Expo Router native tabs
-- High-quality tuner, metronome, and future practice utilities
-- Completely free and open source
+| Path | What lives there |
+| --- | --- |
+| `MusicCore/` | Pitch detection, click patterns, tempo, meters and preferences. Foundation only, tested with Swift Testing on Linux and macOS. |
+| `App/` | SwiftUI screens, `@Observable` models, the AVAudioEngine metronome clock and tuner. |
+| `UITests/` | XCUITest flows that drive the real app and attach screenshots. |
+| `project.yml` | XcodeGen definition. The `.xcodeproj` is generated and ignored. |
 
 ## Local development
 
-Requirements: Node.js 24+, npm, Xcode 26.4+, CocoaPods, and an iOS 26 simulator. Maestro CLI and Java 17+ are only needed when recording end-to-end flows.
+Requires Xcode 26.4 or later, XcodeGen and SwiftLint.
 
 ```sh
-npm ci
-npm start
+brew install xcodegen swiftlint
+make project
+open MBMusicTools.xcodeproj
 ```
 
-Use `npm run ios`, `npm run android`, or `npm run web` to open a target platform.
+`make check` runs the policy check, SwiftLint, the MusicCore tests, the script tests and the UI tests on a simulator. CI runs the same targets.
 
-## Quality checks
+## Guardrails
 
-```sh
-npm run validate
-```
+- `.swiftlint.yml` runs in strict mode. It bans comments, `DispatchQueue.main`, `onAppear`/`onDisappear` (use `.task`), Combine-style observation, `AnyView`, `@unchecked Sendable`, `Task.detached`, timers, blocking sleeps, `print` and force unwraps. Each rule's message says what to do instead.
+- `scripts/check-policy.sh` allows Markdown only in this README, `AGENTS.md`, `CLAUDE.md`, the PR template and skill definitions. It caps `AGENTS.md` at 25 lines and rejects committed Xcode projects or JavaScript manifests.
+- The app builds with Swift 6 strict concurrency and warnings as errors.
 
-That runs Expo Doctor, ESLint, TypeScript, and Jest.
+## CI
 
-Record the default Maestro smoke flow locally with:
+Every pull request runs three parallel jobs:
 
-```sh
-./scripts/record-demo.sh
-```
+- **Lint and policy** (Linux, under a minute): policy script, SwiftLint in its official container, script tests.
+- **MusicCore tests** (Linux): `swift test` with a cached build.
+- **iOS build and UI tests** (macOS): builds once, checks the bundle's App Store facts, runs the UI tests while recording the simulator, and uploads the screenshots and video as the `verification` artifact.
 
-The clip is written to `artifacts/music-tools-demo.mp4`. CI does not record video.
+Pull requests also publish an unsigned IPA as the `pr-<number>` prerelease, with an Autoloader install link. On `main`, `fix:` and `feat:` titles produce a semantic unsigned IPA artifact.
 
-## CI, Autoloader previews, and tagless releases
+## Publishing
 
-Pull requests against `main` run the validation suite, policy scripts, and an iOS Simulator Release build with an embedded JS bundle. They also archive an unsigned IPA, publish GitHub prerelease `pr-<number>`, and comment a tappable Autoloader link. Autoloader PR previews are described in [docs/AUTOLOADER_DEV_CYCLE.md](docs/AUTOLOADER_DEV_CYCLE.md).
+Run **Actions → Publish to App Store Connect → Run workflow**, then choose:
 
-On `main`, only these commit/PR titles produce a semantic unsigned IPA artifact:
+- `testflight` uploads the build and adds it to the TestFlight group named by the `TESTFLIGHT_GROUP` variable (default `Team`).
+- `app-store-review` uploads the build, attaches it to the version, sets What's New and submits it for review. It releases automatically after approval.
 
-- `fix: ...` → patch
-- `feat: ...` → minor
-- `feat!: ...` or `feat(scope)!: ...` → major
+The job runs in the `app-store` environment, so you can require an approval click before it signs anything. Signing is cloud-managed through the App Store Connect API key, so no certificates or profiles live in the repository. The environment needs these secrets:
 
-Other titles do not release. Versions are calculated from first-parent commit messages. Squash-merging is recommended so the PR title is retained as the commit subject. Unsigned IPAs must be signed separately before physical-device installation; Autoloader does that on-device after the first setup.
+| Secret | Value |
+| --- | --- |
+| `ASC_KEY_ID` | App Store Connect API key ID |
+| `ASC_ISSUER_ID` | Issuer ID from Users and Access → Integrations |
+| `ASC_PRIVATE_KEY` | Contents of the `.p8` key. The key needs the Admin role for cloud signing. |
+| `APPLE_TEAM_ID` | Apple Developer team ID |
 
-## Story acceptance
+Build numbers are UTC timestamps, so every upload is unique. The marketing version comes from `project.yml` unless the run overrides it.
 
-Each feature should arrive with a Maestro flow under `e2e/` that proves its acceptance criteria through visible behavior. Record that flow on this Mac with `./scripts/record-demo.sh`. The repository-local `demo-ios-story` skill documents the repeatable issue-to-PR workflow for coding agents.
+## App Store assets
+
+Listing text and screenshots are in `docs/app-store/`. `swift scripts/brand-store-screenshots.swift RAW OUTPUT` adds the store background and captions to raw simulator captures.
 
 ## License
 
